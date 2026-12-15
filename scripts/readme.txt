@@ -1,4 +1,4 @@
-IBBC | Semana 3 | David Rodrigues
+IBBC | Semana 3 | David Rodrigues | 57537
 
 Objetivo
 Partir dos dois FASTQ de cada amostra de peixe, verificar a qualidade, limpar os reads e montar o mitogenoma. O resumo final dá o comprimento de cada sequência candidata. Os scripts trabalham uma amostra de cada vez, pela mesma ordem, mesmo quando há mais de 100 pares.
@@ -33,8 +33,10 @@ FastQC guarda um HTML de cada mate em fastqc_reports/base/antes e depois em fast
 
 4. Montar
 No Thor, o ambiente chama-se organelle. Noutro computador, confirmar o nome com conda env list. O ambiente precisa do GetOrganelle, das suas dependências (incluindo SPAdes, Bowtie2 e BLAST+) e da base animal_mt configurada. O FASTA de sardinha que serviu no projeto anterior chama-se SardinaMH329246.fasta. Se estiver noutro sítio, definir SEED_DB com o seu caminho completo.
+Na execução com SCw13 no Thor usei três threads.
     conda activate organelle
-    bash 03_getorganelle.sh base montagem1
+    THREADS=3 bash 03_getorganelle.sh base montagem1
+Sem THREADS=3, o valor por defeito é 6. Para repetir, usar outro nome de montagem.
 O primeiro nome escolhe a limpeza de entrada. O segundo cria uma pasta nova. Cada amostra tem o seu diretório em getorganelle_results/montagem1/. Procurar o get_org.log.txt, o grafo e o FASTA final. Uma tentativa pode produzir uma montagem parcial.
 
 5. Resumir
