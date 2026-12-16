@@ -4,6 +4,12 @@
 # pipefail permite detetar erros nos comandos ligados por um pipe.
 set -euo pipefail
 
+# RAW_SOURCE é opcional. Converto a origem num caminho completo antes de mudar de pasta.
+ORIGEM=${RAW_SOURCE:-}
+if [[ -n "$ORIGEM" ]]; then
+    ORIGEM=$(realpath -e -- "$ORIGEM") || { echo "Confirma o caminho de RAW_SOURCE"; exit 1; }
+fi
+
 # Entro na pasta definida em PROJECT_ROOT. Se estiver vazia ou não existir, uso a pasta do projeto na minha home.
 cd "${PROJECT_ROOT:-$HOME/Project_ibbc_David_Rodrigues}" || { echo "Corre primeiro bash 01_folders.sh"; exit 1; }
 # O primeiro argumento ($1) dá o nome à limpeza, por exemplo base. Se faltar, o script para.
@@ -28,9 +34,46 @@ exec > >(tee "logs/02_${RUN}_$(date +%Y%m%d_%H%M%S)_$$.log") 2>&1
 set -x  # Regista os comandos e os parâmetros efetivamente usados.
 # Com nullglob, a lista fica vazia se não houver ficheiros R1.
 shopt -s nullglob
+# Se já tenho dados, reutilizo-os. Não misturo duas origens.
+ATUAIS=(raw_data/*.fastq.gz)
+if [[ ${#ATUAIS[@]} -gt 0 ]]; then
+    echo "Vou usar os FASTQ que já estão em raw_data. Não vou copiar outros."
+elif [[ -n "$ORIGEM" ]]; then
+    # Sem indicar uma amostra, copio todos os FASTQ. Caso contrário, escolho só esse par.
+    ENTRADAS=("$ORIGEM"/*.fastq.gz)
+    if [[ -n "$SAMPLE" ]]; then
+        [[ "$SAMPLE" != */* ]] || { echo "Indica o nome da amostra sem caminho"; exit 1; }
+        ENTRADAS=("$ORIGEM/${SAMPLE}_R1.fastq.gz" "$ORIGEM/${SAMPLE}_R2.fastq.gz")
+        if [[ -f "$ORIGEM/${SAMPLE}_1.fastq.gz" && ! -f "${ENTRADAS[0]}" ]]; then
+            ENTRADAS=("$ORIGEM/${SAMPLE}_1.fastq.gz" "$ORIGEM/${SAMPLE}_2.fastq.gz")
+        fi
+    fi
+    [[ ${#ENTRADAS[@]} -gt 0 ]] || { echo "Não há FASTQ em $ORIGEM"; exit 1; }
+    for F in "${ENTRADAS[@]}"; do
+        [[ -s "$F" ]] || { echo "Ficheiro em falta ou vazio: $F"; exit 1; }
+    done
+    # A pasta temporária evita deixar cópias incompletas em raw_data se a cópia falhar.
+    TEMP=$(mktemp -d raw_data/.copia.XXXXXX)
+    trap 'rm -rf -- "$TEMP"' EXIT
+    # -v mostra cada ficheiro copiado. Os originais ficam na origem.
+    cp -v -- "${ENTRADAS[@]}" "$TEMP/"
+    # O samples.md5 da aula pode ter outras amostras. Guardo apenas as linhas dos ficheiros copiados.
+    if [[ -f "$ORIGEM/samples.md5" && ! -e raw_data/samples.md5 ]]; then
+        while read -r SOMA NOME || [[ -n "$NOME" ]]; do
+            if [[ "$NOME" != */* && -f "$TEMP/$NOME" ]]; then
+                echo "$SOMA  $NOME"
+            fi
+        done < "$ORIGEM/samples.md5" > "$TEMP/samples.md5"
+        [[ -s "$TEMP/samples.md5" ]] || { echo "Confirma os nomes em samples.md5"; exit 1; }
+    fi
+    mv -n "$TEMP"/* raw_data/
+    rmdir "$TEMP"
+    trap - EXIT
+fi
+
 FICHEIROS=(raw_data/*_R1.fastq.gz raw_data/*_1.fastq.gz)
 if [[ ${#FICHEIROS[@]} -eq 0 ]]; then
-    echo "Falta o R1 em $PWD/raw_data. Coloca lá o par, por exemplo SCw13_R1.fastq.gz e SCw13_R2.fastq.gz."
+    echo "Falta o R1 em $PWD/raw_data. Coloca lá o par ou indica RAW_SOURCE antes do comando."
     exit 1
 fi
 # No Thor uso o ambiente tools_qc. Registo as versões e confirmo que os dois programas respondem.

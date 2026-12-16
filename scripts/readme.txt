@@ -25,6 +25,20 @@ Colocar os FASTQ em raw_data/ dentro do projeto. Nomes aceites:
     ou SCw13_1.fastq.gz e SCw13_2.fastq.gz
 Usar um identificador único por amostra e uma só convenção para cada par. Só são procurados ficheiros diretamente em raw_data/. Se houver ficheiros .md5, os nomes que contêm devem ser relativos a raw_data/. Quando faltam reads ou falha uma ferramenta, consultar o log antes de repetir.
 
+Cópia opcional no início do 02
+Se raw_data estiver vazia, podes indicar a pasta de origem no próprio comando do 02.
+Escolhe apenas um exemplo, com FastQC e fastp disponíveis e depois de executar o 01.
+
+    RAW_SOURCE=/mnt/g bash 02_fastqc_fastp.sh base SCw13
+    RAW_SOURCE="$HOME/aula_tp5" bash 02_fastqc_fastp.sh base SCw13
+
+base é o nome da limpeza. SCw13 é a amostra. Sem SCw13 copia todos os *.fastq.gz da pasta indicada.
+O script mantém os originais e aproveita as linhas de samples.md5 da aula relativas aos ficheiros copiados.
+Se já houver FASTQ em raw_data, usa esses ficheiros e ignora a origem. Para outra origem usa um projeto vazio.
+O 02 já executa a limpeza ao copiar. Continua no passo 4 depois de terminar.
+Na pen, se a seed estiver na raiz da unidade G montada no WSL, antes do 03 usa
+    export SEED_DB=/mnt/g/SardinaMH329246.fasta
+
 3. Verificar e limpar
 No ambiente com FastQC e fastp (tools_qc no Thor):
     conda activate tools_qc
