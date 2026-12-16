@@ -11,6 +11,12 @@ O extra cria logs/ antes do 01 para registar a preparação. Se o Conda tiver si
     source "$HOME/miniconda3/etc/profile.d/conda.sh"
 Se o Conda estiver noutro local, adaptar esse caminho. O script de preparação não muda o ambiente do terminal que o lançou.
 
+Ativação automática
+Os scripts 02 e 03 tentam ativar os ambientes apenas durante a execução. Não instalam programas.
+Procuram o Conda através de CONDA_EXE ou em ~/miniconda3, ~/miniforge3 e ~/anaconda3.
+Se a ativação falhar, procuram os programas em ~/.local/share/ibbc/bin e no PATH do terminal.
+Confirmam que os programas estão disponíveis antes de continuar. Os scripts 01 e 05 não precisam do Conda.
+
 1. Preparar a pasta
 Num terminal Bash, abrir a pasta que contém os scripts e executar:
     bash 01_folders.sh
@@ -40,15 +46,13 @@ Na pen, se a seed estiver na raiz da unidade G montada no WSL, antes do 03 usa
     export SEED_DB=/mnt/g/SardinaMH329246.fasta
 
 3. Verificar e limpar
-No ambiente com FastQC e fastp (tools_qc no Thor):
-    conda activate tools_qc
+O 02 tenta ativar tools_qc e verifica se encontra FastQC e fastp.
     bash 02_fastqc_fastp.sh base
 FastQC guarda um HTML de cada mate em fastqc_reports/base/antes e depois em fastqc_reports/base/depois. fastp guarda os dois FASTQ limpos em clean_data/base e os relatórios HTML e JSON em fastp_reports/base. A opção --detect_adapter_for_pe procura adaptadores nos pares. --length_required define o comprimento mínimo após a limpeza (15 por defeito).
 
 4. Montar
-No Thor, o ambiente chama-se organelle. Noutro computador, confirmar o nome com conda env list. O ambiente precisa do GetOrganelle, das suas dependências (incluindo SPAdes, Bowtie2 e BLAST+) e da base animal_mt configurada. O FASTA de sardinha que serviu no projeto anterior chama-se SardinaMH329246.fasta. Se estiver noutro sítio, definir SEED_DB com o seu caminho completo.
+O 03 tenta ativar organelle no Thor. Noutro computador, confirmar o nome com conda env list. O ambiente precisa do GetOrganelle, das suas dependências (incluindo SPAdes, Bowtie2 e BLAST+) e da base animal_mt configurada. O FASTA de sardinha que serviu no projeto anterior chama-se SardinaMH329246.fasta. Se estiver noutro sítio, definir SEED_DB com o seu caminho completo.
 Na execução com SCw13 no Thor usei três threads.
-    conda activate organelle
     THREADS=3 bash 03_getorganelle.sh base montagem1
 Sem THREADS=3, o valor por defeito é 6. Para repetir, usar outro nome de montagem.
 O primeiro nome escolhe a limpeza de entrada. O segundo cria uma pasta nova. Cada amostra tem o seu diretório em getorganelle_results/montagem1/. Procurar o get_org.log.txt, o grafo e o FASTA final. Uma tentativa pode produzir uma montagem parcial.
@@ -59,9 +63,7 @@ Abrir summary_final/montagem1.tsv. Cada linha contém a amostra, o ficheiro, o c
 
 6. Repetir só uma amostra
 Por exemplo, testar um mínimo de 50 bases e comparar com a tentativa base:
-    conda activate tools_qc
     MIN_LENGTH=50 bash 02_fastqc_fastp.sh min50 SCw13
-    conda activate organelle
     bash 03_getorganelle.sh min50 montagem50 SCw13
     bash 05_summary_final.sh montagem50
 Para alterar apenas a montagem e reutilizar os reads já limpos:

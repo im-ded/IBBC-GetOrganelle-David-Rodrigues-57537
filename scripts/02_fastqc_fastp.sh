@@ -31,6 +31,26 @@ MIN_LENGTH=${MIN_LENGTH:-15}
 # tee mostra as mensagens no terminal e guarda uma cópia no log.
 # A data, a hora e o número do processo ($$) distinguem cada execução. 2>&1 inclui os erros.
 exec > >(tee "logs/02_${RUN}_$(date +%Y%m%d_%H%M%S)_$$.log") 2>&1
+# CONDA_EXE indica o executável quando o terminal já conhece o Conda.
+CONDA_EXE=${CONDA_EXE:-}
+# O Bash abre uma sessão nova. Procuro o Conda e carrego o comando de ativação.
+for BASE in "${CONDA_EXE%/bin/conda}" "$HOME/miniconda3" "$HOME/miniforge3" "$HOME/anaconda3"; do
+    if [[ -n "$BASE" && -f "$BASE/etc/profile.d/conda.sh" ]]; then
+        source "$BASE/etc/profile.d/conda.sh"
+        break
+    fi
+done
+# Só ativo o ambiente neste script. Também aceito os programas instalados diretamente.
+if command -v conda >/dev/null && conda activate tools_qc; then
+    echo "Ambiente ativo: tools_qc"
+elif [[ -d "$HOME/.local/share/ibbc/bin" ]]; then
+    export PATH="$HOME/.local/share/ibbc/bin:$PATH"
+    echo "Uso os programas locais de IBBC"
+fi
+for PROGRAMA in fastqc fastp; do
+    command -v "$PROGRAMA" >/dev/null || { echo "Falta $PROGRAMA. Verifica o ambiente tools_qc ou o extra_setup_conda.sh."; exit 1; }
+done
+
 set -x  # Regista os comandos e os parâmetros efetivamente usados.
 # Com nullglob, a lista fica vazia se não houver ficheiros R1.
 shopt -s nullglob
