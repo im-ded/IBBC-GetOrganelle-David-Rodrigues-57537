@@ -5,9 +5,14 @@
 set -euo pipefail
 
 # Entro na pasta definida em PROJECT_ROOT. Se estiver vazia ou não existir, uso a pasta do projeto na minha home.
-cd "${PROJECT_ROOT:-$HOME/Project_ibbc_David_Rodrigues}"
+cd "${PROJECT_ROOT:-$HOME/Project_ibbc_David_Rodrigues}" || { echo "Corre primeiro bash 01_folders.sh"; exit 1; }
 # Indico a montagem a resumir, por exemplo montagem1.
-RUN=${1:?Indica a tentativa de montagem a resumir}
+if [[ -z "${1:-}" ]]; then
+    echo "Indica o nome da montagem que queres resumir."
+    echo "Exemplo: bash 05_summary_final.sh montagem1"
+    exit 1
+fi
+RUN=$1
 # O nome tem de começar por uma letra ou um número. Depois também aceita _ e -.
 # Por exemplo, base e teste_2 são válidos. Um nome com espaços ou / faz o script parar.
 [[ "$RUN" =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]*$ ]] || { echo "Nome inválido"; exit 1; }
@@ -20,7 +25,7 @@ shopt -s nullglob
 # Guardo numa lista as pastas de amostras que começam por mtDNA_.
 DIRS=("getorganelle_results/$RUN"/mtDNA_*/)
 # Se a lista estiver vazia, não há amostras para resumir.
-[[ ${#DIRS[@]} -gt 0 ]] || { echo "Não encontrei pastas de amostras"; exit 1; }
+[[ ${#DIRS[@]} -gt 0 ]] || { echo "Não encontrei amostras na montagem $RUN. Confirma o nome usado no 03."; exit 1; }
 
 # Cada montagem tem a sua tabela. Por exemplo, montagem1.tsv.
 OUT="summary_final/$RUN.tsv"

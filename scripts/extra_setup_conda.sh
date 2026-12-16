@@ -32,7 +32,8 @@ if ! command -v conda >/dev/null; then
     [[ ! -e "$HOME/miniconda3" ]] || { echo "Verificar a pasta miniconda3"; exit 1; }
     echo "Vou instalar o Miniconda em $HOME/miniconda3"
     # mktemp cria um ficheiro temporário. trap apaga esse ficheiro ao sair do script.
-    INSTALLER=$(mktemp)
+    # O instalador do Miniconda exige um nome terminado em .sh.
+    INSTALLER=$(mktemp --suffix=.sh)
     trap 'rm -f "$INSTALLER"' EXIT
     # wget descarrega o instalador. -O indica onde guardar o ficheiro.
     wget -O "$INSTALLER" https://repo.anaconda.com/miniconda/Miniconda3-latest-Linux-x86_64.sh

@@ -5,10 +5,15 @@
 set -euo pipefail
 
 # Entro na pasta definida em PROJECT_ROOT. Se estiver vazia ou não existir, uso a pasta do projeto na minha home.
-cd "${PROJECT_ROOT:-$HOME/Project_ibbc_David_Rodrigues}"
+cd "${PROJECT_ROOT:-$HOME/Project_ibbc_David_Rodrigues}" || { echo "Corre primeiro bash 01_folders.sh"; exit 1; }
 # O primeiro argumento identifica a limpeza já feita (base). O segundo dá um nome à nova montagem (montagem1).
-QC=${1:?Indica a tentativa de limpeza}
-RUN=${2:?Indica um nome novo para a montagem}
+if [[ -z "${1:-}" || -z "${2:-}" ]]; then
+    echo "Indica a limpeza já feita e um nome novo para a montagem."
+    echo "Exemplo: bash 03_getorganelle.sh base montagem1"
+    exit 1
+fi
+QC=$1
+RUN=$2
 # O terceiro argumento permite escolher uma amostra. Se ficar vazio, uso todas.
 SAMPLE=${3:-}
 # A seed é uma sequência de referência que ajuda a encontrar as primeiras leituras mitocondriais.
@@ -32,13 +37,13 @@ exec > >(tee "logs/03_${RUN}_$(date +%Y%m%d_%H%M%S)_$$.log") 2>&1
 set -x
 
 # Confirmo que a limpeza terminou e que o ficheiro da seed existe e tem conteúdo.
-[[ -f "clean_data/$QC/.concluido" ]] || { echo "Verifica a limpeza $QC"; exit 1; }
+[[ -f "clean_data/$QC/.concluido" ]] || { echo "A limpeza $QC não terminou ou não existe. Confirma o nome usado no 02 e consulta os logs."; exit 1; }
 [[ -s "$SEED_DB" ]] || { echo "Falta o FASTA da sardinha em $SEED_DB"; exit 1; }
 # Registo as versões dos programas de montagem disponíveis no ambiente organelle.
 get_organelle_from_reads.py --version
 spades.py --version
 # Crio uma pasta nova. Se já existir, mkdir falha para preservar a montagem anterior.
-mkdir "getorganelle_results/$RUN"
+mkdir "getorganelle_results/$RUN" || { echo "Não consegui criar a pasta da montagem. Se já existe, escolhe outro nome."; exit 1; }
 
 # Com nullglob, se nenhum ficheiro corresponder ao padrão com *, a lista fica vazia.
 shopt -s nullglob

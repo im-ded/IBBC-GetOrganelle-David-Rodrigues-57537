@@ -5,9 +5,14 @@
 set -euo pipefail
 
 # Entro na pasta definida em PROJECT_ROOT. Se estiver vazia ou não existir, uso a pasta do projeto na minha home.
-cd "${PROJECT_ROOT:-$HOME/Project_ibbc_David_Rodrigues}"
+cd "${PROJECT_ROOT:-$HOME/Project_ibbc_David_Rodrigues}" || { echo "Corre primeiro bash 01_folders.sh"; exit 1; }
 # O primeiro argumento ($1) dá o nome à limpeza, por exemplo base. Se faltar, o script para.
-RUN=${1:?Indica um nome para esta tentativa, por exemplo base}
+if [[ -z "${1:-}" ]]; then
+    echo "Indica um nome novo para a limpeza."
+    echo "Exemplo: bash 02_fastqc_fastp.sh base"
+    exit 1
+fi
+RUN=$1
 # O segundo argumento é opcional. Se não indicar uma amostra, analiso todas as que encontrar.
 SAMPLE=${2:-}
 # Se não definir MIN_LENGTH, o fastp exige pelo menos 15 bases após a limpeza.
@@ -21,11 +26,16 @@ MIN_LENGTH=${MIN_LENGTH:-15}
 # A data, a hora e o número do processo ($$) distinguem cada execução. 2>&1 inclui os erros.
 exec > >(tee "logs/02_${RUN}_$(date +%Y%m%d_%H%M%S)_$$.log") 2>&1
 set -x  # Regista os comandos e os parâmetros efetivamente usados.
-# No Thor uso o ambiente tools_qc. Registo as versões e confirmo que os dois programas respondem.
-fastqc --version
-fastp --version
-# Com nullglob, se nenhum ficheiro corresponder ao padrão com *, a lista fica vazia.
+# Com nullglob, a lista fica vazia se não houver ficheiros R1.
 shopt -s nullglob
+FICHEIROS=(raw_data/*_R1.fastq.gz raw_data/*_1.fastq.gz)
+if [[ ${#FICHEIROS[@]} -eq 0 ]]; then
+    echo "Falta o R1 em $PWD/raw_data. Coloca lá o par, por exemplo SCw13_R1.fastq.gz e SCw13_R2.fastq.gz."
+    exit 1
+fi
+# No Thor uso o ambiente tools_qc. Registo as versões e confirmo que os dois programas respondem.
+fastqc --version || { echo "FastQC indisponível. Verifica o ambiente tools_qc."; exit 1; }
+fastp --version || { echo "fastp indisponível. Verifica o ambiente tools_qc."; exit 1; }
 # Para cada ficheiro .md5, comparo os dados com os valores esperados.
 for MD5 in raw_data/*.md5; do
     # Os parênteses fazem com que a mudança para raw_data só valha para esta verificação.
@@ -33,14 +43,14 @@ for MD5 in raw_data/*.md5; do
 done
 
 # Aqui uso mkdir sem -p. Se já existir uma limpeza com este nome, paro para não a substituir.
-mkdir "clean_data/$RUN"
+mkdir "clean_data/$RUN" || { echo "Não consegui criar clean_data/$RUN. Se já existe, escolhe outro nome para a limpeza."; exit 1; }
 # Separo os relatórios de qualidade anteriores e posteriores à limpeza.
 mkdir -p "fastqc_reports/$RUN/antes" "fastqc_reports/$RUN/depois" "fastp_reports/$RUN"
 
 # Começo com zero amostras processadas.
 COUNT=0
 # O ciclo procura um R1 de cada vez. Aceita nomes terminados em _R1.fastq.gz ou _1.fastq.gz.
-for R1 in raw_data/*_R1.fastq.gz raw_data/*_1.fastq.gz; do
+for R1 in "${FICHEIROS[@]}"; do
     # basename retira o caminho da pasta e deixa só o nome do ficheiro.
     NAME=$(basename "$R1")
     if [[ "$NAME" == *_R1.fastq.gz ]]; then
@@ -58,7 +68,7 @@ for R1 in raw_data/*_R1.fastq.gz raw_data/*_1.fastq.gz; do
     if [[ -n "$SAMPLE" && "$ID" != "$SAMPLE" ]]; then continue; fi
     # -s verifica se o ficheiro existe e tem conteúdo em disco. Verifico os dois membros do par.
     [[ -s "$R1" ]] || { echo "R1 vazio: $R1"; exit 1; }
-    [[ -s "$R2" ]] || { echo "Falta o par de $R1"; exit 1; }
+    [[ -s "$R2" ]] || { echo "R2 em falta ou vazio: $R2"; exit 1; }
     # Uso o mesmo início de nome para os dois ficheiros limpos.
     OUT="clean_data/$RUN/${ID}_clean"
     # Paro se já tiver escrito um R1 com este identificador na mesma tentativa.
@@ -79,7 +89,7 @@ for R1 in raw_data/*_R1.fastq.gz raw_data/*_1.fastq.gz; do
     COUNT=$((COUNT + 1))
 done
 # Se o contador continuar a zero, aviso e saio sem marcar a limpeza como concluída.
-[[ "$COUNT" -gt 0 ]] || { echo "Nenhuma amostra corresponde ao pedido"; exit 1; }
+[[ "$COUNT" -gt 0 ]] || { echo "Não encontrei o R1 da amostra pedida em raw_data. Confirma o nome."; exit 1; }
 
 # touch cria o ficheiro .concluido que o script 03 procura antes de começar.
 touch "clean_data/$RUN/.concluido"
